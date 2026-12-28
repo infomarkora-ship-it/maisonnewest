@@ -1,0 +1,83 @@
+# Maison Setter server
+
+The server behind the Maison Setter Chrome extension and growth command center. You bring leads (from Apify, or Meta Ad Library records). The server filters them, has an AI bouncer act as a strict gatekeeper, lets you approve what is left, hands each sender account its work at a slow, human pace, and turns the whole operation into a measurable pipeline: leads → conversations → appointments → revenue.
+
+> **New in v6.7.1** — **the inbound connect flow fixed**: the create wizard's Connect step (and the same card on campaign Settings) asks for the InstantDM API key, the Instagram account ID and reveals the webhook secret, creates or links the campaign's own InstantDM business with plain-words errors under the wrong box, shows the webhook and calendar links with Copy buttons, and "Send me a test" always uses THIS campaign's business. The old InstantDM Campaigns page (businesses, copier, Sync all now, Stop everything) is back in the menu and its bookmark works again, exactly as v6.6.0 had it. The bulk-connect sheet finally has its screen on Senders ▸ Add & tools. A campaign can be linked to an InstantDM business without senders (`POST /api/inbound/campaigns/:id/link|unlink`). Verified end to end on two real PostgreSQL databases. Full details in `WHAT-CHANGED.md`; update steps in `UPDATE-GUIDE.txt`.
+
+> **New in v6.7.0** — **the campaign type system**: every campaign has a saved TYPE (Outbound / Inbound / Outbound + Inbound), three different create wizards, type-specific settings and type-specific campaign pages (inbound campaigns never see cold-outreach settings; both-type campaigns get two clearly separated sides with their own tone, rules and numbers). Every previously dead button now runs for real (Pause everything, bulk pause/resume, Recall queued, A/B Promote winner, Save webhook + Send me a test, the Engine digest, Reply quality, draft Approve/Discard, the analytics reads). Email-tool leftovers removed (Open/Click rate cards, Deliverability wording, the dead signature and alert-email fields, the v4.2.0 tour box), one Inbox / one Campaigns / one Analytics / one Follow-ups list, Flow merged into Editor, one place for daily limits and sending hours, never-connected senders say "Not connected" with no health score, and the plural grammar is fixed. `inbound/**` is byte-for-byte untouched and both databases stay separate. Full details in `WHAT-CHANGED.md`; update steps in `UPDATE-GUIDE.txt`.
+
+> **v6.5 (history)** — **the window is gone**: every InstantDM page (Follow-ups, Inbox, Pipeline, Campaigns, Comments, Analytics, AI Studio, Ask AI, Settings, Safety Log, Health) is now a REAL Maison One page — same font, colours, forms and light/dark mode, no iframe, no second scrollbar, no top tab strip — served by a collapsible **InstantDM** dropdown in the left menu and talking to InstantDM's existing API. **Two databases, strictly:** InstantDM runs only on its own `INBOUND_DATABASE_URL` (never Maison's `DATABASE_URL`); if that database is down Maison keeps running with a clear message on every InstantDM page and recovers by itself. **The copier:** creating or editing a Maison campaign copies its matching settings (name, offer, tone, ideal customer, booking link, facts, quiet hours) into the linked InstantDM campaign automatically — same campaign every time, no duplicates, keys/secrets/connections never touched, blanks never overwrite, InstantDM-side edits left alone and reported, conflicts and unlinked senders shown instead of guessed. **Campaign types the AI understands:** Outbound+Inbound threads are labelled as replies to OUR outreach (the AI continues from our first message), Inbound threads belong to their enquiry, and Outbound-only threads are parked under InstantDM's own human-takeover state the moment the first send is recorded — its AI never answers, the reply lands in Maison's inbox for you. Every chat shows who started it. **Follow-ups narrowed** to leads rated over 90 and leads who replied and went quiet, with who can still message them. RULE 1 verified byte-for-byte: `inbound/**` and `data/**` are untouched. Full details in `WHAT-CHANGED.md`; the update steps and the page checklist are in `UPDATE-GUIDE.txt`.
+
+> **New in v6.1.0** — one InstantDM business per outbound sender: `accounts.instantdm_client_id` + `accounts.ig_user_id`, resolved from a **bulk-connect spreadsheet** (`POST /api/accounts/bulk-connect`, columns name / InstantDM key / Instagram account ID; the key is matched read-only and never stored). The reply poller scopes every read to the business the row belongs to, so linked senders stay isolated from each other. Chats we started now carry a truthful **"Reply to our outreach"** label on the InstantDM thread (in the AI's context and the dashboard). The Chrome extension (v7.2.0) no longer reads the Instagram inbox at all. `scripts/instantdm-e2e.js` runs the bridge end to end with **3 accounts** on a real PostgreSQL (40 checks). Full details in `WHAT-CHANGED.md`; RULE 1 at the top of `README-ONE.md` is untouched.
+
+> **New in v6.0.0** — the whole of dm-setter v3.3 runs inside this server as the InstantDM inbound engine (vendored at `inbound/`, byte-identical, RULE 1); inbound replies live 100% on InstantDM and the old extension-driven inbox reading is gone from the server.
+
+> **New in v3.9.1** — the test bench can no longer jam (a test the browser never reported back expires itself after 20 minutes, and a stale zombie is expired the moment you click again), and the test-only task door accepts `&replies=1`, so the extension can pull due conversation replies **outside the sending hours** — the 24/7 reply promise from v3.8 is now true end to end. Paused still means paused. Details in `WHAT-CHANGED.md`; pairs with extension 6.11.0.
+
+> **New in v3.5** — a **Sender test** page: make one sender account prove itself on demand — follow a profile, like a specific post (or the latest one of a handle), or send a real DM — with no sending window, no caps and no waiting. The test jumps the whole queue and runs the moment that browser checks in (the live link wakes it within a second), the page verifies the action on Instagram's side and narrates the verdict in plain English. Quarantined or switched-off accounts refuse to test; a paused account still tests, because you are driving it by hand. Details in `WHAT-CHANGED.md`.
+
+> **New in v3.4** — every sender narrates what it is doing step by step (Senders live + the Day diary page), a per-campaign **lead brief** lets you describe the leads you want in plain words (the AI bouncer obeys it, and "Sync rules with AI" proposes matching pre-filter rules), sender accounts **follow people and like more** (pool + discovered accounts, follow-leads-before-DM optional), and booking is **fully automatic**: the AI reads the DMs, books the appointment with its time on the calendar and moves the pipeline. Details in `WHAT-CHANGED.md`.
+
+> Previously branded MagnetEngine. The database, pairing codes and APIs are fully compatible; an existing deployment keeps working after the upgrade.
+
+## How a lead travels
+
+1. **Import** (dashboard, `POST /api/leads/import`, `POST /api/leads/import-ads`, or `POST /hooks/import`). Duplicates are dropped by username within a campaign.
+2. **Free pre-filter** (`src/rules.js`). No API calls. Rejects private accounts, creator/guru categories, odd follower counts, dead profiles, course-platform links and marketer wording; rewards commercial categories, booking links, websites and contact details.
+3. **AI bouncer** (`src/haiku.js`). Strict JSON at temperature 0 with prompt caching on the static instructions. Returns PASS or REJECT, a confidence score, the entity type, niche, location and a one-line **personalization hook**.
+4. **Scoring** (`src/scoring.js`). An explainable 0–100 score with a stored factor breakdown (business fit, ideal-customer fit, profile quality, engagement, conversation signals). Every score in the dashboard can answer "why".
+5. **Review.** Real businesses, agencies (if the campaign wants them) and "needs a look". The opener is the campaign template with the hook dropped in: no second API call.
+6. **Warm-touch, then opener.** The sender views the lead's story or likes one recent post, then the opener goes out 10 to 30 minutes later.
+7. **Replies, booking, CRM.** Replies are classified (interested / question / not-interested / stop / booked), drafted by the AI and wait for approval unless auto-reply is on. Booking intent creates a pending appointment. The **pipeline** (20 CRM stages, `src/crm.js`) stays deliberately distinct from the operational conversation status.
+
+## The growth command center (dashboard)
+
+- **Overview** — KPIs with previous-period deltas, growth activity timeline, the lead-to-revenue journey, data-grounded performance insights, today's priorities and the live activity feed.
+- **Inbox** — a three-panel unified inbox (conversations, full thread, lead context) with views for Needs you / AI drafts / Interested / High intent / Questions / Booked / Do not contact.
+- **Leads** — searchable CRM table with pipeline, score, niche, source and value; a full lead profile drawer with the score breakdown, conversation, appointments, tasks, activity and outcome fields.
+- **Pipeline** — kanban across the CRM stages.
+- **Appointments** — list + month view, statuses from Booking Pending to Converted, outcome recording ("Deal won" closes the opportunity loop).
+- **Campaigns** — offer, scripts, rules, AI supervision modes, monthly client investment (drives ROI).
+- **Opportunities** — the recovery center. Missed-opportunity alerts are recomputed continuously (`src/growth.js`): interested prospects waiting too long, unanswered DMs, booking abandonment, overdue follow-ups, no-show recovery, stalled opportunities, campaign underperformance. Alerts can be started, resolved or snoozed; resolution time is reported.
+- **Analytics & ROI** — funnel conversion between every stage, revenue/pipeline/booked-value with honest labels, revenue over time, per-campaign attribution, cost per lead/appointment and ROI (only when the client investment is set).
+- **Reports** — weekly/monthly narrative report plus the numbers, copyable for clients.
+- **Onboarding** — a 13-slide wizard (business, offer, ICP, qualification, goals, outreach preferences, conversation guidelines, appointment process, campaign preferences, knowledge) that saves per section and can be resumed anytime; completed data stays inspectable in **Business profile**.
+- **Notifications** — a bell with unread state for interested prospects, high-intent replies, booking signals, appointments and critical alerts.
+- **Sender accounts** — add senders, pair them, pause/quarantine/release, health and warm-up stage, driver (extension or runner).
+- **Senders live** — what every sender's browser is doing right now, narrated step by step.
+- **Sender test** — the test bench: one account follows / likes / DMs a target you type in, immediately, with a pass/fail log of the last 25 tests.
+- **Day diary** — a plain-English diary per sender: today's narrated micro-steps plus 14 days of history.
+- **Warm-up** — the per-sender warm-up programs and their calendar grid.
+
+## What makes the dashboard and extension actually connect
+
+- **Live dashboard.** `GET /api/stream` (server-sent events) pushes every change.
+- **Live extension.** `GET /ext/pulse` is a long poll; dashboard actions reach the sender's browser within a second.
+- **The extension reports back.** Its activity log lands in the dashboard's Live activity; its connection state is shown in plain words in its popup.
+- **One safety switch.** Instagram warnings quarantine the account for 48 hours and reassign its unsent first messages to healthy senders.
+
+## Runner, Dolphin Anty and the AI supervisor (v3)
+
+An account is driven by **either** the Chrome extension **or** the runner on your Windows VPS (see `magnetengine-runner`). Every outgoing message passes the AI supervisor first: hard rules in code, then the model (allow / edit / hold / block with a risk score). Per campaign: **Watch**, **Supervised** or **Autopilot**.
+
+## Deploy on Railway
+
+1. Push this folder to GitHub and create a Railway project from it.
+2. Add a **volume** mounted at `/data`.
+3. Set variables: `ADMIN_PASSWORD` (required), `ANTHROPIC_API_KEY`, `DB_PATH=/data/magnetengine.db`. Optional: `HAIKU_MODEL`, `HAIKU_DAILY_TOKEN_CAP`, `DEFAULT_TZ`, `PUBLIC_URL`.
+4. Open your Railway URL and sign in. Existing databases upgrade in place on first start.
+
+## Tests
+
+```
+npm run test:server       # the API: pipeline, rules, bouncer, locks, quarantine, live endpoints, runner API, supervisor, CRM, growth
+npm run test:ui           # real Chromium (needs Playwright; SHOTS=/dir saves screenshots)
+EXT_DIR=../magnetengine-extension/ npm run test:extension
+RUNNER_DIR=../magnetengine-runner/ npm run test:runner
+```
+
+## Honest limits
+
+- Automated messaging on Instagram goes against Instagram's rules. Quarantine and pacing lower the risk; they do not remove it.
+- The warm-touch and warning detection use Instagram's page text and layout, tested against simulated pages.
+- Lead scores, insights and ROI are computed only from data actually present. Estimates (pipeline value, booked value) are always labelled as estimates.

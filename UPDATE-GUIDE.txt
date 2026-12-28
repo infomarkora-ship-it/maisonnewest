@@ -1,0 +1,123 @@
+════════════════════════════════════════════════════════════════════
+ MAISON ONE v6.7.1 — HOTFIX UPDATE (from v6.7.0 or v6.6.0)
+ (plain steps, no coding needed)
+════════════════════════════════════════════════════════════════════
+
+WHAT THIS FIXES (the things v6.7.0 broke for inbound)
+  1. THE CONNECT STEP WORKS. The Inbound (and Outbound + Inbound)
+     wizard's Connect step now asks for the InstantDM API key and the
+     Instagram account ID in plain boxes — the two fields InstantDM
+     refuses to create an account without (that was the 400 error).
+     It also shows the four AI fields, each saying where to find it.
+  2. NO BOX IS EVER MYSTERY. Every error appears in plain words
+     directly under the box it belongs to.
+  3. WEBHOOK LINKS + SECRET. The webhook link and the calendar link
+     show on the card with Copy buttons, and a "Show the webhook
+     secret" reveal. You paste the links into InstantDM whole.
+  4. LINK A BUSINESS YOU ALREADY HAVE. The same card can link an
+     existing InstantDM business to the campaign instead of creating
+     one — with no duplicates: a business another campaign already
+     uses is refused, and it says which campaign owns it.
+  5. SEND ME A TEST IS HONEST. It tests THIS campaign's account
+     (named on screen), never "the first business on the list".
+  6. SAME FIELDS IN CAMPAIGN SETTINGS. Every inbound-capable
+     campaign's Settings tab has "The InstantDM connection" with the
+     same boxes, links and test. A blank key box never wipes a saved
+     key.
+  7. THE OLD INSTANTDM CAMPAIGNS PAGE IS BACK, byte-identical to
+     v6.6.0: InstantDM ▸ Campaigns (businesses) in the menu, and the
+     old #/dm-campaigns bookmark opens it again instead of
+     redirecting. Businesses add + edit (keys, Instagram IDs,
+     secrets, webhook links), the copier with "Sync all now", per-
+     campaign Sync and "Copy over InstantDM's version", "Stop
+     everything" and "Resume everything" — all there again.
+     (v6.6.0 never had a delete button for businesses and the
+     InstantDM API has no delete route — pause/stop is the off
+     switch; nothing was invented.)
+  8. THE OUTBOUND + INBOUND WIZARD NOW HAS THE CONNECT STEP TOO.
+  9. SENDERS ▸ ADD & TOOLS has the bulk-connect sheet at last: paste
+     "sender name, InstantDM key, Instagram account ID" rows and the
+     senders are linked to the businesses that own the keys (the key
+     is never stored).
+
+WHAT DID NOT CHANGE
+  • inbound/** — the InstantDM engine, its API, webhooks, webhook
+    secrets and send format: byte-for-byte untouched (verified by
+    file-by-file diff against v6.6.0 AND v6.7.0).
+  • The Chrome extension (v7.3.0) — nothing to do there.
+  • Both databases stay separate: DATABASE_URL is Maison's,
+    INBOUND_DATABASE_URL is InstantDM's own. All your campaigns,
+    leads, senders, pairings, saved keys and data are kept. No
+    existing API route changed shape; every change is additive.
+  • The three campaign types, the v6.7 wizards, pages and buttons:
+    all kept (the v6.6 and v6.7 test suites still pass).
+
+════════════════════════════════════════════════════════════════════
+ STEP 1 — NOTHING TO SET UP BEFORE THE DEPLOY
+════════════════════════════════════════════════════════════════════
+No new variables, no new database, no new keys. Your existing
+variables stay exactly as they are:
+  • DATABASE_URL (Maison's database) — unchanged
+  • INBOUND_DATABASE_URL (InstantDM's own database) — unchanged
+  • ADMIN_PASSWORD, ANTHROPIC_API_KEY (or GEMINI_API_KEY),
+    PUBLIC_URL — unchanged
+This build adds no columns and runs no migrations of its own: the
+only schema change since v6.6.0 (v6.7.0's campaign type + five
+plain-words fields) was additive and already in place, and a fresh
+v6.7.1 install converts every existing campaign exactly the way
+v6.7.0 did, on first boot, automatically.
+
+════════════════════════════════════════════════════════════════════
+ STEP 2 — PUT THE NEW SERVER ON RAILWAY
+════════════════════════════════════════════════════════════════════
+Use the file: maison-one-server-v6.7.1.zip
+
+  a. Open your Maison One project on Railway.
+  b. Deploy the zip the same way you did for the previous version
+     (drag the zip where Railway takes an upload, or push it to the
+     repo Railway watches — whichever way you used before).
+  c. Wait for the deploy to finish and the server to say
+     "Maison One server v6.7.1 listening" in the logs.
+  d. Hard-refresh the dashboard in your browser (Ctrl+Shift+R or
+     Cmd+Shift+R) so the new pages load instead of the cached ones.
+
+STEP 3 — THE EXTENSION (nothing to do)
+════════════════════════════════════════════════════════════════════
+No extension update. The pairing codes, the long poll, the tasks
+and the warm-up actions are all unchanged.
+
+STEP 4 — CHECK IT WORKED (10 minutes)
+────────────────────────────────────────────────────────────────────
+  1. Sign in. The InstantDM group in the sidebar holds Pipeline,
+     Campaigns (businesses), Comments, AI Studio, Ask AI, Settings,
+     Safety Log and Health.
+  2. Click #/dm-campaigns from an old bookmark if you have one — it
+     opens the InstantDM Campaigns page (businesses + copier +
+     Stop everything), NOT the Maison campaigns list.
+  3. Campaigns ▸ "+ Create New" ▸ Inbound: step 2 "Connect" shows
+     the InstantDM API key and Instagram account ID boxes. Create an
+     account — you get the webhook + calendar links with Copy
+     buttons and the "Send me a test" check that uses THIS account.
+  4. Open an inbound (or Outbound + Inbound) campaign ▸ Settings:
+     "The InstantDM connection" shows the linked account, the same
+     boxes, the links, and "Stop using this business" on hand links.
+  5. Senders ▸ Add & tools: the "Link senders to InstantDM
+     businesses" sheet is there.
+  6. Anything already pasted into InstantDM keeps working without
+     changes: the webhook addresses, their secrets and the message
+     format are untouched.
+  7. If anything looks wrong, the previous zip still deploys back
+     exactly as it was — nothing in this update overwrites data.
+
+IF YOU USE THE API DIRECTLY (otherwise skip this)
+────────────────────────────────────────────────────────────────────
+  • New: POST /api/inbound/campaigns/:id/link { businessId } — link
+    a campaign to an InstantDM business (409 + the owner's name if
+    another campaign owns it; a friendly no-op if already linked).
+  • New: POST /api/inbound/campaigns/:id/unlink { businessId } —
+    remove the hand link; the InstantDM business is never touched.
+  • The copier report's business rows now carry "source":
+    "hand" | "sender".
+  • The copier can copy into a hand-linked business even when the
+    campaign has no senders yet.
+  • No existing route changed shape.

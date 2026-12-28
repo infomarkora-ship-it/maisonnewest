@@ -1,0 +1,146 @@
+================================================================================
+ MAISON ONE v6.7.1 — BEFORE / AFTER CHECKLIST
+ (every InstantDM connection, field, button, page and link:
+  v6.6.0 reference vs v6.7.0 broken vs v6.7.1 fixed)
+================================================================================
+
+LEGEND
+  v6.6.0  = the reference you sent (worked)
+  v6.7.0  = the build you received (broken)
+  v6.7.1  = this fix
+
+HOW TO READ: every line is something you could DO in v6.6.0. "Restored" means
+it works again; where v6.7.1 put it is named. Nothing on this list is gone.
+
+--------------------------------------------------------------------------------
+1. THE WIZARD'S CONNECT STEP (Inbound setup, step 2)
+--------------------------------------------------------------------------------
+                                                                v6.6.0  v6.7.0  v6.7.1
+Create the InstantDM account for this campaign                  wizard  400     RESTORED
+  InstantDM API key box (password + Show button)                  -     MISSING RESTORED (wizard step 2)
+  Instagram account ID box                                        -     MISSING RESTORED (wizard step 2)
+  "Where to find each" hints (v6.6.0 wording kept)              form    MISSING RESTORED
+  Webhook secret reveal (the token the engine generated)          -     -       NEW (Show the webhook secret)
+  Plain-words error under the wrong box                           -     -       NEW (key, IG id, AI fields)
+  Create sends platformApiKey + instagramAccountId              n/a     NO      YES (the 400 is gone)
+  AI fields prefilled from the campaign (editable)              n/a     partial RESTORED + editable
+  Webhook link shown + Copy button                                -     partial RESTORED
+  Calendar webhook link shown + Copy button                       -     partial RESTORED
+  "Send me a test" uses THIS campaign's business                 n/a     NO (used the FIRST business) YES (names the account)
+  Link a business I already have (no duplicates)                 n/a     NO      NEW (dropdown + refusal with owner's name)
+  Sync now (copy campaign settings into the business)            -       -       NEW (on the card)
+  "Stop using this business" (unlink; business untouched)         -       -       NEW
+
+--------------------------------------------------------------------------------
+2. CAMPAIGN SETTINGS (same fields, second place)
+--------------------------------------------------------------------------------
+  Inbound campaign Settings: "The InstantDM connection" card      -     MISSING RESTORED (views9 settingsPane)
+  Outbound+Inbound campaign Settings: same card                   -     MISSING RESTORED
+  Blank key box never wipes the saved key                       v6.5    -       YES (only filled boxes are sent)
+  Blank campaign field never wipes the business field          copier   copier  YES (unchanged + proven)
+  Same boxes: key (Show), IG id, webhook + calendar links, test   -     MISSING RESTORED
+  "Edit this business's connection fields" in place               -       -     NEW (blank key = keep; verified
+                                                                              in the real database through the UI)
+  Linked account(s) with status + how it is linked               -       -     NEW (hand / via sender)
+
+--------------------------------------------------------------------------------
+3. THE OLD INSTANTDM CAMPAIGNS PAGE (businesses) — byte-identical page, door restored
+--------------------------------------------------------------------------------
+  Menu entry under InstantDM                                   present REMOVED RESTORED ("Campaigns (businesses)")
+  Old bookmark #/dm-campaigns opens the page                   worked  REDIRECTED AWAY  RESTORED (no redirect)
+  All campaigns at a glance (24h numbers)                      present still there WORKS (door was missing)
+  "Stop everything" (pause every business's AI)                present unreachable RESTORED
+  "Resume everything"                                          present unreachable RESTORED
+  Add a business: every field (name, tz, tone, offer, ideal,
+  summary, booking link, FACTS, not-a-fit, questions, claims)  present unreachable RESTORED
+  Add a business: InstantDM API key box (password)             present unreachable RESTORED
+  Add a business: Instagram account ID box                     present unreachable RESTORED
+  Edit business: blank key box keeps the stored key            present unreachable RESTORED (same rule)
+  Edit business: webhook + calendar links with Copy            present unreachable RESTORED
+  The copier card: report per campaign                          present unreachable RESTORED
+  "Sync all now"                                               present unreachable RESTORED
+  Per-campaign "Sync" + "Copy over InstantDM's version"        present unreachable RESTORED
+  "You still type these in yourself" + "Never copied" lists    present unreachable RESTORED
+  Unmapped businesses note                                     present unreachable RESTORED
+  DELETE a business                                              never  never   never (v6.6.0 had no delete and the
+                                                                              engine's API has none — pause/stop
+                                                                              is the off switch; nothing invented)
+
+--------------------------------------------------------------------------------
+4. SENDER LINKING (the bulk-connect sheet)
+--------------------------------------------------------------------------------
+  POST /api/accounts/bulk-connect (key matched read-only)      present present WORKS (endpoint untouched)
+  The SHEET itself on Senders > Add & tools                     MISSING MISSING RESTORED (paste rows:
+                                                                              sender name, InstantDM key, IG id)
+  Per-row result: created+linked / linked / failed + why         -       -      RESTORED (plain words)
+  Fresh link visible to the reply poller immediately           present present WORKS (caches dropped)
+
+--------------------------------------------------------------------------------
+5. THE COPIER (campaign -> business settings copy)
+--------------------------------------------------------------------------------
+  Copy on create / edit                                         present present WORKS (unchanged)
+  Same business updated every time (no duplicates)              present present WORKS + proven
+  Keys / secrets / IG id never written                          present present WORKS + proven
+  A filled setting never blanked                                present present WORKS + proven
+  InstantDM-side hand-edit left alone and reported              present present WORKS + proven
+  "Copy over" (force)                                           present present WORKS + proven
+  Conflict: one business, two campaigns -> reported, no write   present present WORKS + proven (now also
+                                                                              refused at LINK time, in words)
+  Copy into a hand-linked business with ZERO senders             -       -      NEW (an inbound campaign may
+                                                                              have no senders yet)
+  Facts file of a business you already had: KEPT on first         -       -      NEW (Maison's facts are added on
+  contact; nothing replaced                                              top; the report says so)
+
+--------------------------------------------------------------------------------
+6. THE OUTBOUND + INBOUND FLOW
+--------------------------------------------------------------------------------
+  Both-type wizard has a Connect step                            -      NO      RESTORED (Shared > Connect > ...)
+  Test chat step uses THIS campaign's business                   -      NO (used the last-opened business) YES
+  Test chat says which account answers                           -       -      NEW
+  Conversations / How to reply / Booking tabs scoped to the
+  campaign's business                                            -     present WORKS (unchanged, hand links now
+                                                                              resolve too)
+
+--------------------------------------------------------------------------------
+7. SERVER FACTS (rules you set)
+--------------------------------------------------------------------------------
+  inbound/** byte-for-byte untouched                           rule    rule    VERIFIED: diff -rq against BOTH
+                                                                              v6.6.0 and v6.7.0 = zero differences
+  Two databases separate (DATABASE_URL / INBOUND_DATABASE_URL) rule    rule    VERIFIED (Part B of the harness:
+                                                                              Maison DB has no vendored tables,
+                                                                              InstantDM DB has no Maison tables)
+  Campaigns, leads, senders, pairings, saved keys kept           rule    rule    VERIFIED (all schema changes since
+                                                                              v6.6.0 are additive; the link table
+                                                                              rows are additive)
+  Three campaign types kept (outbound/inbound/both)            -      present WORKS (34/34 v6.7 checks)
+  Same API calls, webhook addresses, secrets, message format    rule    rule    VERIFIED (C16-C18, C24-C27, D4-D7:
+                                                                              secret identical through create,
+                                                                              link, sync, edit, unlink, relink)
+
+--------------------------------------------------------------------------------
+8. TEST RESULTS (run, not claimed)
+--------------------------------------------------------------------------------
+  scripts/test-v671.js  (NEW, two real PostgreSQL databases,
+  two separate clusters, the whole connect flow for EVERY
+  inbound-capable type)                                        —       —       102 passed, 0 failed
+  scripts/test-v65.js   (the existing two-database harness:
+  copier, bridge, takeover, types, who-started, DB-down
+  recovery)                                                    61/4*   61/4*   61/4*  (*the same 4 E-part checks fail on
+                                                                              ALL THREE versions — a long-standing
+                                                                              drift in that harness part, present in
+                                                                              v6.6.0 too; nothing new broke)
+  scripts/test-v66.js   (56 v6.6 feature checks)                56/56   56/56   56/56
+  scripts/smoke-v67.js  (34 v6.7 checks)                          —     34/34   34/34
+  Real browser (Chromium) walk of the whole flow                 —      400     wizard create -> linked -> synced ->
+                                                                              links + Copy -> secret reveal ->
+                                                                              scoped test answered -> Settings card
+                                                                              -> businesses page -> copier "Copied"
+
+COULD NOT BE TESTED HERE (no Instagram, no live AI keys):
+  - Real Instagram sends and the live extension loop (unchanged code paths).
+  - The AI's actual wording in the test chat (the engine answered with its
+    honest "handed off to a human" chain on the dummy key — the routing,
+    auth and guard paths all ran).
+  - Your production data: the harness only writes throwaway rows (v671_ /
+    Biz v671...) into the throwaway databases it is pointed at.
+================================================================================
